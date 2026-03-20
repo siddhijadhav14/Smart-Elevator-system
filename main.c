@@ -11,9 +11,11 @@ void handle_sigint(int sig)
     printf("\nShutting down system...\n");
     kill(req_pid, SIGTERM);
     kill(elev_pid, SIGTERM);
+    exit(0);
 }
 
-int main() {
+int main() 
+{
     signal(SIGINT, handle_sigint);
 
     printf("Controller started\n");
@@ -22,18 +24,18 @@ int main() {
     if (req_pid == 0) 
     {
         execl("./request_generator", "request_generator", NULL);
-        exit(0);
+        exit(1);
     }
 
     elev_pid = fork();
     if (elev_pid == 0) 
     {
         execl("./elevator", "elevator", NULL);
-        exit(0);
+        exit(1);
     }
 
-    waitpid(req_pid, NULL, 0);
-    waitpid(elev_pid, NULL, 0);
+    wait(NULL);
+    wait(NULL);
 
     printf("Controller exiting\n");
     return 0;

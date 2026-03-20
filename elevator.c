@@ -14,6 +14,8 @@ pthread_mutex_t lock;
 
 void *movement_thread(void *arg)
 {
+    int last_target = -1;
+
     while (1) 
     {
         pthread_mutex_lock(&lock);
@@ -21,6 +23,20 @@ void *movement_thread(void *arg)
         if (data->front < data->rear) 
         {
             int target = data->queue[data->front];
+
+            // ✅ Print only when target changes
+            if (target != last_target)
+            {
+                printf("\nNew target floor: %d\n", target);
+
+                // Check if it's pickup or drop
+                if (data->front % 2 == 0)
+                    printf("Going to SOURCE (pickup)\n");
+                else
+                    printf("Going to DESTINATION (drop)\n");
+
+                last_target = target;
+            }
 
             if (data->current_floor < target) 
             {
@@ -35,7 +51,13 @@ void *movement_thread(void *arg)
             else 
             {
                 printf("Reached floor %d\n", target);
+
+                printf("Door opening...\n");
+                sleep(1);
+                printf("Door closing...\n");
+
                 data->front++;
+                last_target = -1; // reset for next request
             }
 
             printf("Current floor: %d\n", data->current_floor);
@@ -46,17 +68,8 @@ void *movement_thread(void *arg)
     }
 }
 
-void *door_thread(void *arg)
-{
-    while (1) 
-    {
-        printf("Door opening...\n");
-        sleep(1);
-        printf("Door closing...\n");
-        sleep(3);
-    }
-}
 
+// 📝 LOGGER (unchanged)
 void *logger_thread(void *arg) 
 {
     int fd = open("elevator.log", O_CREAT | O_WRONLY | O_APPEND, 0644);
@@ -85,17 +98,16 @@ int main()
 
     // INIT
     data->current_floor = 0;
-    data->direction = 1;
+    data->direction = 0;
     data->front = 0;
     data->rear = 0;
 
     pthread_mutex_init(&lock, NULL);
 
-    pthread_t t1, t2, t3;
+    pthread_t t1, t2;
 
     pthread_create(&t1, NULL, movement_thread, NULL);
-    pthread_create(&t2, NULL, door_thread, NULL);
-    pthread_create(&t3, NULL, logger_thread, NULL);
+    pthread_create(&t2, NULL, logger_thread, NULL);
 
     struct request req;
 
@@ -105,9 +117,9 @@ int main()
 
         pthread_mutex_lock(&lock);
 
-        printf("Received request: %d -> %d\n", req.source, req.destination);
+        printf("\nReceived request: %d -> %d\n", req.source, req.destination);
 
-        // Add source first, then destination
+        // Add source then destination
         if (data->rear < MAX_REQUESTS - 2) 
         {
             data->queue[data->rear++] = req.source;
